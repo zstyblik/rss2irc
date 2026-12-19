@@ -321,7 +321,7 @@ def write_data(
         fd = -1
     finally:
         signal.alarm(0)
-        if fd > 0:
+        if fd > -1:
             os.close(fd)
             fd = -1
 
