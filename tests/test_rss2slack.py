@@ -15,7 +15,6 @@ from rss2irc.lib import config_options
 from rss2irc.lib import utils
 from rss2irc.lib.exceptions import CacheReadError
 from rss2irc.lib.exceptions import EmptyResponseError
-from rss2irc.lib.exceptions import SlackTokenError
 
 SCRIPT_PATH = os.path.dirname(os.path.realpath(__file__))
 
@@ -65,26 +64,6 @@ def test_format_message(url, msg_attrs, handle, expected):
     """Test format_message()."""
     result = rss2slack.format_message(url, msg_attrs, handle)
     assert result == expected
-
-
-def test_get_slack_token(monkeypatch):
-    """Test get_slack_token()."""
-    monkeypatch.setenv("SLACK_TOKEN", "test")
-
-    token = rss2slack.get_slack_token()
-    assert token == "test"
-
-
-def test_get_slack_token_no_token():
-    """Test get_slack_token() when ENV variable is not set."""
-    exception = None
-    try:
-        rss2slack.get_slack_token()
-    except SlackTokenError as value_error:
-        exception = value_error
-
-    assert isinstance(exception, SlackTokenError) is True
-    assert exception.args[0] == "SLACK_TOKEN env variable must be set"
 
 
 def test_main_ideal(
@@ -686,7 +665,7 @@ def test_main_no_news_error(
     ],
 )
 @patch("rss2irc.lib.utils.wrap_write_cache")
-@patch("rss2irc.rss2slack.get_slack_token")
+@patch("rss2irc.lib.slack_utils.get_slack_token")
 @patch("rss2irc.lib.utils.read_cache")
 def test_main_random_exception(
     mock_read_cache,

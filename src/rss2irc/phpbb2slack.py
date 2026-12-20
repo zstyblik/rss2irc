@@ -16,6 +16,7 @@ from rss2irc import rss2slack
 from rss2irc.lib import CachedData
 from rss2irc.lib import cli_args
 from rss2irc.lib import config_options
+from rss2irc.lib import slack_utils
 from rss2irc.lib import utils
 from rss2irc.lib.exceptions import EmptyResponseError
 from rss2irc.lib.exceptions import NoNewsError
@@ -90,7 +91,7 @@ def main():
 
     source = cache.get_source_by_url(args.rss_url)
     try:
-        slack_token = rss2slack.get_slack_token()
+        slack_token = slack_utils.get_slack_token()
         authors = get_authors_from_file(args.authors_file)
 
         rsp = utils.get_rss(
@@ -107,7 +108,7 @@ def main():
         scrub_items(cache)
 
         if not args.cache_init:
-            slack_client = rss2slack.get_slack_web_client(
+            slack_client = slack_utils.get_slack_web_client(
                 slack_token, args.slack_base_url, args.slack_timeout
             )
             process_news(
@@ -222,14 +223,12 @@ def process_news(
     slack_channel: str,
 ):
     """Process news and post it to Slack."""
-    logger = logging.getLogger(SERVICE)
     for url in list(news.keys()):
         msg_block = format_message(url, news[url], handle)
         msg_blocks = [msg_block]
         msg_as_text = msg_block["text"]["text"]
         try:
-            rss2slack.post_to_slack(
-                logger,
+            slack_utils.post_to_slack(
                 msg_blocks,
                 msg_as_text,
                 slack_client,

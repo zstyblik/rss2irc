@@ -17,6 +17,7 @@ from typing import List
 
 from rss2irc import rss2slack
 from rss2irc.lib import cli_args
+from rss2irc.lib import slack_utils
 from rss2irc.lib import utils
 from rss2irc.lib.exceptions import SlackTokenError
 
@@ -164,7 +165,7 @@ def main():
 
     retcode = 0
     try:
-        slack_token = rss2slack.get_slack_token()
+        slack_token = slack_utils.get_slack_token()
 
         if not os.path.isdir(args.git_clone_dir):
             git_clone(args.git_clone_dir, args.git_repo)
@@ -195,11 +196,10 @@ def main():
         msg_blocks.insert(0, heading)
         msg_as_text = heading["text"]["text"]
 
-        slack_client = rss2slack.get_slack_web_client(
+        slack_client = slack_utils.get_slack_web_client(
             slack_token, args.slack_base_url, args.slack_timeout
         )
-        rss2slack.post_to_slack(
-            logger,
+        slack_utils.post_to_slack(
             msg_blocks,
             msg_as_text,
             slack_client,

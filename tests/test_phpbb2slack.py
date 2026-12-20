@@ -743,7 +743,7 @@ def test_main_no_news_error(
     ],
 )
 @patch("rss2irc.lib.utils.wrap_write_cache")
-@patch("rss2irc.phpbb2slack.rss2slack.get_slack_token")
+@patch("rss2irc.lib.slack_utils.get_slack_token")
 @patch("rss2irc.lib.utils.read_cache")
 def test_main_random_exception(
     mock_read_cache,
