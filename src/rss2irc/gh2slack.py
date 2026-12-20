@@ -31,6 +31,7 @@ ALIASES = {
 DEFAULT_HTTP_PROTO = "https"
 DEFAULT_GH_URL = "github.com"
 RE_LINK_REL_NEXT = re.compile(r"<(?P<next>.*)>; rel=\"next")
+SERVICE = "gh2slack"
 
 
 @dataclass
@@ -43,7 +44,6 @@ class GHRepoInfo:
 
 
 def format_message(
-    logger: logging.Logger,
     owner: str,
     repo: str,
     section: str,
@@ -51,6 +51,7 @@ def format_message(
     cache_item: Dict,
 ) -> Dict:
     """Return formatted message as Slack's BlockKit section."""
+    logger = logging.getLogger(SERVICE)
     try:
         title = cache_item["title"].encode("utf-8")
     except UnicodeEncodeError:
@@ -113,14 +114,13 @@ def gh_parse_next_page(link_header: str) -> str:
     return next_page
 
 
-def gh_request(
-    logger: logging.Logger, url: str, timeout: int = config_options.HTTP_TIMEOUT
-) -> List:
+def gh_request(url: str, timeout: int = config_options.HTTP_TIMEOUT) -> List:
     """Return list of responses from GitHub.
 
     Makes request to GH, follows 'Link' header if present, and returns list
     responses.
     """
+    logger = logging.getLogger(SERVICE)
     logger.debug("Requesting %s", url)
     user_agent = "gh2slack-script"
     rsp = requests.get(
@@ -153,14 +153,14 @@ def gh_request(
     parsed = parsed._replace(query=new_query)
     # FIXME(zstyblik): unlimited recursion. This will require some refactoring.
     # However, since nobody is using this, later.
-    return [rsp.json()] + gh_request(logger, parsed.geturl(), timeout)
+    return [rsp.json()] + gh_request(parsed.geturl(), timeout)
 
 
 def main():
     """Fetch issues/PRs from GitHub and post them to Slack."""
     args = parse_args()
     logging.basicConfig(stream=sys.stdout, level=logging.ERROR)
-    logger = logging.getLogger("gh2slack")
+    logger = logging.getLogger(SERVICE)
     logger.setLevel(args.log_level)
 
     retcode = 0
@@ -172,7 +172,7 @@ def main():
     try:
         slack_token = rss2slack.get_slack_token()
         url = get_gh_api_url(args.gh_owner, args.gh_repo, args.gh_section)
-        pages = gh_request(logger, url)
+        pages = gh_request(url)
         logger.debug("Got %i pages from GH.", len(pages))
         if not pages:
             logger.info(
@@ -180,13 +180,13 @@ def main():
             )
             sys.exit(0)
 
-        scrub_items(logger, cache)
+        scrub_items(cache)
         # NOTE(zstyblik): I have failed to find web link to repo in GH response.
         # Therefore, let's create one.
         repository_url = get_gh_repository_url(args.gh_owner, args.gh_repo)
         item_expiration = int(time.time()) + args.cache_expiration
         to_publish = process_page_items(
-            logger, cache, pages, item_expiration, repository_url
+            cache, pages, item_expiration, repository_url
         )
         gh_data = GHRepoInfo(
             repo_owner=args.gh_owner,
@@ -198,7 +198,6 @@ def main():
                 slack_token, args.slack_base_url, args.slack_timeout
             )
             process_news(
-                logger,
                 cache,
                 to_publish,
                 args.sleep,
@@ -261,7 +260,6 @@ def parse_args() -> argparse.Namespace:
 
 
 def process_news(
-    logger: logging.Logger,
     cache: CachedData,
     to_publish: Set[str],
     sleep: int,
@@ -270,11 +268,11 @@ def process_news(
     slack_channel: str,
 ):
     """Process new items and post to Slack."""
+    logger = logging.getLogger(SERVICE)
     for html_url in to_publish:
         cache_item = cache.items[html_url]
         try:
             msg_block = format_message(
-                logger,
                 gh_data.repo_owner,
                 gh_data.repo_name,
                 ALIASES[gh_data.repo_section],
@@ -298,7 +296,6 @@ def process_news(
 
 
 def process_page_items(
-    logger: logging.Logger,
     cache: CachedData,
     pages: List,
     expiration: int,
@@ -308,6 +305,7 @@ def process_page_items(
 
     :param pages: list of lists, resp. whatever GH API returns
     """
+    logger = logging.getLogger(SERVICE)
     to_publish = set()
     page_num = 0
     for page_items in pages:
@@ -343,8 +341,9 @@ def process_page_items(
     return to_publish
 
 
-def scrub_items(logger: logging.Logger, cache: CachedData) -> None:
+def scrub_items(cache: CachedData) -> None:
     """Scrub cache and remove expired items."""
+    logger = logging.getLogger(SERVICE)
     time_now = int(time.time())
     for key in list(cache.items.keys()):
         try:

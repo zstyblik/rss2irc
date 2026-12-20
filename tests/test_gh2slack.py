@@ -68,11 +68,9 @@ class MockedResponse:
 )
 def test_format_message(cache_item, expected_message):
     """Test format_message()."""
-    logger = logging.getLogger("test")
     message = gh2slack.format_message(
-        logger, "owner", "repo", "section", "http://example.com", cache_item
+        "owner", "repo", "section", "http://example.com", cache_item
     )
-
     assert message == expected_message
 
 
@@ -95,8 +93,7 @@ def test_gh_request(mock_get):
     mock_get.return_value = mocked_response
     url = "https://api.github.com/repos/foo/bar"
 
-    logger = logging.getLogger("test")
-    response = gh2slack.gh_request(logger, url)
+    response = gh2slack.gh_request(url)
 
     assert response == ["foo"]
     assert mock_get.call_args[0] == (url,)
@@ -133,8 +130,7 @@ def test_gh_request_follows_link_header(mock_get):
         ),
     ]
 
-    logger = logging.getLogger("test")
-    response = gh2slack.gh_request(logger, url)
+    response = gh2slack.gh_request(url)
 
     assert response == ["foo", "bar"]
     assert mock_get.mock_calls == expected_mock_calls
@@ -189,8 +185,7 @@ def test_gh_request_follows_link_header_multi_page(fixture_mock_requests):
     }
     mock_http3 = fixture_mock_requests.get(url3, json="lar", headers=headers3)
 
-    logger = logging.getLogger("test")
-    response = gh2slack.gh_request(logger, url1)
+    response = gh2slack.gh_request(url1)
 
     assert response == ["foo", "bar", "lar"]
     # Check that requests have been made.
@@ -710,9 +705,8 @@ def test_process_page_items():
     }
     expected_to_publish = set(["http://example.com/foo"])
 
-    logger = logging.getLogger("test")
     to_publish = gh2slack.process_page_items(
-        logger, cache, pages, expiration, repository_url
+        cache, pages, expiration, repository_url
     )
 
     assert cache.items == expected_cache
@@ -741,7 +735,6 @@ def test_scrub_items():
         }
     }
 
-    logger = logging.getLogger("test")
-    gh2slack.scrub_items(logger, test_cache)
+    gh2slack.scrub_items(test_cache)
 
     assert test_cache.items == expected
