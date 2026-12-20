@@ -93,9 +93,7 @@ def test_format_message(test_data):
 def test_get_authors_from_file(input_file, expected_authors):
     """Test get_authors_from_file()."""
     authors_file = os.path.join(SCRIPT_PATH, "files", input_file)
-    logger = logging.getLogger()
-    logger.disabled = True
-    authors = phpbb2slack.get_authors_from_file(logger, authors_file)
+    authors = phpbb2slack.get_authors_from_file(authors_file)
     assert authors == expected_authors
 
 
@@ -103,9 +101,7 @@ def test_get_authors_from_file_no_file():
     """Test get_authors_from_file() when no file is given."""
     authors_file = ""
     expected_authors = []
-    logger = logging.getLogger()
-    logger.disabled = True
-    authors = phpbb2slack.get_authors_from_file(logger, authors_file)
+    authors = phpbb2slack.get_authors_from_file(authors_file)
     assert authors == expected_authors
 
 
@@ -981,9 +977,7 @@ def test_parse_news():
 )
 def test_scrub_items(cache, expected_cache):
     """Test scrub_items()."""
-    logger = logging.getLogger()
-    logger.disabled = True
-    phpbb2slack.scrub_items(logger, cache)
+    phpbb2slack.scrub_items(cache)
     assert cache.items == expected_cache
 
 

@@ -23,6 +23,8 @@ from rss2irc.lib.exceptions import NoNewsError
 from rss2irc.lib.exceptions import NotModifiedError
 from rss2irc.lib.exceptions import SlackTokenError
 
+SERVICE = "phpbb2slack"
+
 
 def format_message(
     url: str, msg_attrs: Dict[str, str], handle: str = ""
@@ -51,8 +53,9 @@ def format_message(
     }
 
 
-def get_authors_from_file(logger: logging.Logger, fname: str) -> List[str]:
+def get_authors_from_file(fname: str) -> List[str]:
     """Return list of authors of interest from given file."""
+    logger = logging.getLogger(SERVICE)
     if not fname:
         return []
 
@@ -77,7 +80,7 @@ def main():
     """Fetch phpBB RSS feed and post RSS news to Slack."""
     args = parse_args()
     logging.basicConfig(stream=sys.stdout, level=logging.ERROR)
-    logger = logging.getLogger("phpbb2slack")
+    logger = logging.getLogger(SERVICE)
     logger.setLevel(args.log_level)
 
     retcode = 0
@@ -89,7 +92,7 @@ def main():
     source = cache.get_source_by_url(args.rss_url)
     try:
         slack_token = rss2slack.get_slack_token()
-        authors = get_authors_from_file(logger, args.authors_file)
+        authors = get_authors_from_file(args.authors_file)
 
         rsp = utils.get_rss(
             args.rss_url,
@@ -101,15 +104,14 @@ def main():
             raise NoNewsError
 
         source.extract_caching_headers(rsp.headers)
-        prune_news(logger, cache, news, args.cache_expiration)
-        scrub_items(logger, cache)
+        prune_news(cache, news, args.cache_expiration)
+        scrub_items(cache)
 
         if not args.cache_init:
             slack_client = rss2slack.get_slack_web_client(
                 slack_token, args.slack_base_url, args.slack_timeout
             )
             process_news(
-                logger,
                 news,
                 args.handle,
                 args.sleep,
@@ -214,7 +216,6 @@ def parse_news(data: str, authors: List[str]) -> Dict:
 
 
 def process_news(
-    logger: logging.Logger,
     news,
     handle: str,
     sleep: int,
@@ -222,6 +223,7 @@ def process_news(
     slack_channel: str,
 ):
     """Process news and post it to Slack."""
+    logger = logging.getLogger(SERVICE)
     for url in list(news.keys()):
         msg_block = format_message(url, news[url], handle)
         msg_blocks = [msg_block]
@@ -241,12 +243,12 @@ def process_news(
 
 
 def prune_news(
-    logger: logging.Logger,
     cache: CachedData,
     news: Dict[str, Dict],
     expiration: int = config_options.CACHE_EXPIRATION,
 ) -> None:
     """Prune news which already are in cache."""
+    logger = logging.getLogger(SERVICE)
     item_expiration = int(time.time()) + expiration
     for key in list(news.keys()):
         if key not in cache.items:
@@ -260,8 +262,9 @@ def prune_news(
             news.pop(key)
 
 
-def scrub_items(logger: logging.Logger, cache: CachedData) -> None:
+def scrub_items(cache: CachedData) -> None:
     """Scrub cache and remove expired items."""
+    logger = logging.getLogger(SERVICE)
     time_now = int(time.time())
     for key in list(cache.items.keys()):
         try:
