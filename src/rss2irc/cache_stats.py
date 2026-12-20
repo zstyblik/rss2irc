@@ -10,7 +10,6 @@ import traceback
 from dataclasses import dataclass
 from datetime import datetime
 
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
 from rss2irc.lib import utils
 
@@ -123,7 +122,7 @@ def main():
     logger = logging.getLogger(SERVICE)
     logger.setLevel(args.log_level)
 
-    cache = rss2irc.read_cache(logger, args.cache_file)
+    cache = utils.read_cache(args.cache_file)
     logger.info(
         "Number of items in cache '%s' is %d.",
         args.cache_file,

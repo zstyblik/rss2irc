@@ -6,7 +6,6 @@
 import argparse
 import logging
 import os
-import pickle
 import signal
 import stat
 import sys
@@ -22,8 +21,6 @@ from rss2irc.lib import CachedData
 from rss2irc.lib import cli_args
 from rss2irc.lib import config_options
 from rss2irc.lib import utils
-from rss2irc.lib.exceptions import CacheReadError
-from rss2irc.lib.exceptions import CacheWriteError
 from rss2irc.lib.exceptions import EmptyResponseError
 from rss2irc.lib.exceptions import NoNewsError
 from rss2irc.lib.exceptions import NotFIFO
@@ -62,7 +59,7 @@ def main():
         sys.exit(1)
 
     retcode = 0
-    cache = wrap_read_cache(logger, args.cache_file)
+    cache = utils.wrap_read_cache(args.cache_file)
     if cache is None:
         retcode = utils.mask_retcode(1, args.mask_errors)
         sys.exit(retcode)
@@ -118,7 +115,7 @@ def main():
         source.http_error_count += 1
         retcode = 1
 
-    write_retcode = wrap_write_cache(logger, cache, args.cache_file)
+    write_retcode = utils.wrap_write_cache(cache, args.cache_file)
     retcode = utils.escalate_retcode(write_retcode, retcode)
     retcode = utils.mask_retcode(retcode, args.mask_errors)
     sys.exit(retcode)
@@ -171,35 +168,6 @@ def prune_news(
             news.pop(key)
 
 
-def read_cache(logger: logging.Logger, cache_file: str) -> CachedData:
-    """Read file with Py pickle in it.
-
-    :raises CacheReadError: raised when unhandled exception occurs
-    """
-    if not cache_file:
-        return CachedData()
-
-    try:
-        with open(cache_file, "rb") as fhandle:
-            cache = pickle.load(fhandle)
-    except FileNotFoundError:
-        cache = CachedData()
-        logger.warning("Cache file '%s' doesn't exist.", cache_file)
-    except EOFError:
-        # NOTE(zstyblik): occurred with empty file.
-        cache = CachedData()
-        logger.debug(
-            "Cache file '%s' is probably empty: %s",
-            cache_file,
-            traceback.format_exc(),
-        )
-    except Exception as exception:
-        raise CacheReadError from exception
-
-    logger.debug("Cache: %s", cache)
-    return cache
-
-
 def scrub_items(logger: logging.Logger, cache: CachedData) -> None:
     """Scrub cache and remove expired items."""
     time_now = time.time()
@@ -232,52 +200,6 @@ def update_items_expiration(
     item_expiration = int(time.time()) + expiration
     for key in list(news.keys()):
         cache.items[key] = item_expiration
-
-
-def wrap_read_cache(logger: logging.Logger, cache_file: str):
-    """Call read_cache() and return cached data or log error and return None."""
-    cache = None
-    try:
-        cache = read_cache(logger, cache_file)
-    except CacheReadError:
-        logger.exception("Error while reading cache file '%s'.", cache_file)
-        cache = None
-
-    return cache
-
-
-def wrap_write_cache(
-    logger: logging.Logger,
-    cache: CachedData,
-    cache_file: str,
-) -> int:
-    """Call write_cache() and return 0 on success or 1 on error."""
-    retcode = 0
-    try:
-        write_cache(cache, cache_file)
-    except CacheWriteError:
-        logger.exception(
-            "Failed to write data into cache file '%s'.",
-            cache_file,
-        )
-        retcode = 1
-
-    return retcode
-
-
-def write_cache(data: CachedData, cache_file: str):
-    """Dump data into file as a pickle.
-
-    :raises CacheWriteError: raised when unhandled exception occurs
-    """
-    if not cache_file or data is None:
-        return
-
-    try:
-        with open(cache_file, "wb") as fhandle:
-            pickle.dump(data, fhandle, pickle.HIGHEST_PROTOCOL)
-    except Exception as exception:
-        raise CacheWriteError from exception
 
 
 def write_data(

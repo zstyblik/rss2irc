@@ -16,7 +16,6 @@ from typing import Set
 
 import requests
 
-from rss2irc import rss2irc
 from rss2irc import rss2slack
 from rss2irc.lib import CachedData
 from rss2irc.lib import cli_args
@@ -164,7 +163,7 @@ def main():
     logger.setLevel(args.log_level)
 
     retcode = 0
-    cache = rss2irc.wrap_read_cache(logger, args.cache_file)
+    cache = utils.wrap_read_cache(args.cache_file)
     if cache is None:
         retcode = utils.mask_retcode(1, args.mask_errors)
         sys.exit(retcode)
@@ -215,7 +214,7 @@ def main():
         logger.exception("Unexpected exception has occurred.")
         retcode = 1
 
-    write_retcode = rss2irc.wrap_write_cache(logger, cache, args.cache_file)
+    write_retcode = utils.wrap_write_cache(cache, args.cache_file)
     retcode = utils.escalate_retcode(write_retcode, retcode)
     retcode = utils.mask_retcode(retcode, args.mask_errors)
     sys.exit(retcode)

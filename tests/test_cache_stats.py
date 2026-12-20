@@ -9,8 +9,8 @@ from datetime import datetime
 from unittest.mock import patch
 
 from rss2irc import cache_stats
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
+from rss2irc.lib import utils
 
 SCRIPT_PATH = os.path.dirname(os.path.realpath(__file__))
 
@@ -33,7 +33,7 @@ def test_main_ideal(fixture_cache_file, caplog):
     source1.http_etag = ""
     source1.http_last_modified = ""
     source1.last_used_ts = int(time.time()) - 2 * 86400
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
 
     expected_log_tuples = [
         (

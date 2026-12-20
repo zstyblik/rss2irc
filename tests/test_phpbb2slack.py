@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Unit tests for phpbb2slack.py."""
 import io
-import logging
 import os
 import sys
 import time
@@ -10,9 +9,9 @@ from unittest.mock import patch
 import pytest
 
 from rss2irc import phpbb2slack
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
 from rss2irc.lib import config_options
+from rss2irc.lib import utils
 from rss2irc.lib.exceptions import CacheReadError
 from rss2irc.lib.exceptions import EmptyResponseError
 
@@ -170,10 +169,9 @@ def test_main_ideal(
     source2.last_used_ts = (
         current_time - 2 * config_options.DATA_SOURCE_EXPIRATION
     )
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
     #
     authors_file = os.path.join(SCRIPT_PATH, "files", "authors.txt")
-    logger = logging.getLogger("test")
     exception = None
     args = [
         "./phpbb2slack.py",
@@ -217,7 +215,7 @@ def test_main_ideal(
     assert exception.code == 0
     assert out.getvalue().strip() == ""
     # Check cache and keys in it
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     for expected_key in expected_cache_keys:
@@ -284,10 +282,9 @@ def test_main_cache_hit(
         "expiration": current_time - 2 * 86400,
         "comments_cnt": 0,
     }
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
     #
     authors_file = os.path.join(SCRIPT_PATH, "files", "authors.txt")
-    logger = logging.getLogger("test")
     exception = None
     args = [
         "./phpbb2slack.py",
@@ -331,7 +328,7 @@ def test_main_cache_hit(
     assert exception.code == 0
     assert out.getvalue().strip() == ""
     # Check cache and keys in it
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     for expected_key in expected_cache_keys:
@@ -360,8 +357,8 @@ def test_main_cache_hit(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.phpbb2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.phpbb2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_slack_token_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -435,8 +432,8 @@ def test_main_slack_token_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.phpbb2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.phpbb2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_cache_read_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -447,7 +444,7 @@ def test_main_cache_read_error(
     """Test that CacheReadError is handled as expected."""
     expected_log_records = [
         (
-            "phpbb2slack",
+            "rss2irc.lib.utils",
             40,
             "Error while reading cache file '/path/not/exist/cache.file'.",
         ),
@@ -509,9 +506,9 @@ def test_main_cache_read_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.phpbb2slack.rss2irc.wrap_write_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
 @patch("rss2irc.phpbb2slack.utils.get_rss")
-@patch("rss2irc.phpbb2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_empty_response_error(
     mock_read_cache,
     mock_get_rss,
@@ -625,8 +622,8 @@ def test_main_empty_response_error(
         (["--return-error"], 0),
     ],
 )
-@patch("rss2irc.phpbb2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.phpbb2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_no_news_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -745,9 +742,9 @@ def test_main_no_news_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.phpbb2slack.rss2irc.wrap_write_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
 @patch("rss2irc.phpbb2slack.rss2slack.get_slack_token")
-@patch("rss2irc.phpbb2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_random_exception(
     mock_read_cache,
     mock_get_slack_token,
@@ -828,8 +825,8 @@ def test_main_random_exception(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.phpbb2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.phpbb2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_wrap_write_cache_error(
     mock_read_cache,
     mock_wrap_write_cache,

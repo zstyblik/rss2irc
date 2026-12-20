@@ -2,7 +2,6 @@
 """Unit tests for gh2slack.py."""
 import io
 import json
-import logging
 import os
 import sys
 import time
@@ -13,8 +12,8 @@ from unittest.mock import patch
 import pytest
 
 from rss2irc import gh2slack
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
+from rss2irc.lib import utils
 from rss2irc.lib.exceptions import CacheReadError
 from rss2irc.lib.exceptions import SlackTokenError
 
@@ -324,8 +323,7 @@ def test_main_ideal(
     assert exception.code == 0
     assert out.getvalue().strip() == ""
     # Check cache and keys in it
-    logger = logging.getLogger("test")
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     # Check HTTP RSS mock
@@ -354,8 +352,8 @@ def test_main_ideal(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_cache_read_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -366,7 +364,7 @@ def test_main_cache_read_error(
     """Test that CacheReadError is handled as expected."""
     expected_log_records = [
         (
-            "gh2slack",
+            "rss2irc.lib.utils",
             40,
             "Error while reading cache file '/path/does/not/exist'.",
         ),
@@ -423,9 +421,9 @@ def test_main_cache_read_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
 @patch("rss2irc.gh2slack.rss2slack.get_slack_token")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_slack_token_error(
     mock_read_cache,
     mock_get_slack_token,
@@ -496,9 +494,9 @@ def test_main_slack_token_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
 @patch("rss2irc.gh2slack.rss2slack.get_slack_token")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_random_exception(
     mock_read_cache,
     mock_get_slack_token,
@@ -570,8 +568,8 @@ def test_main_random_exception(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_wrap_write_cache_error(
     mock_read_cache,
     mock_wrap_write_cache,
