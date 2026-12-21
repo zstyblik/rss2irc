@@ -9,8 +9,8 @@ from datetime import datetime
 from unittest.mock import patch
 
 from rss2irc import cache_stats
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
+from rss2irc.lib import utils
 
 SCRIPT_PATH = os.path.dirname(os.path.realpath(__file__))
 
@@ -33,16 +33,16 @@ def test_main_ideal(fixture_cache_file, caplog):
     source1.http_etag = ""
     source1.http_last_modified = ""
     source1.last_used_ts = int(time.time()) - 2 * 86400
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
 
     expected_log_tuples = [
         (
-            "cache_stats",
+            "cache-stats",
             20,
             "Number of items in cache '{:s}' is 7.".format(fixture_cache_file),
         ),
         (
-            "cache_stats",
+            "cache-stats",
             20,
             "Source URL: '{:s}'".format(rss_url),
         ),
@@ -80,16 +80,15 @@ def test_print_data_source_info_no_sources(caplog):
     """Test print_data_source_info() when cache has no data sources."""
     expected_log_tuples = [
         (
-            "test_cache_stats",
+            "cache-stats",
             10,
             "Cache has no data sources - nothing to printout.",
         ),
     ]
-    logger = logging.getLogger("test_cache_stats")
-    logger.setLevel(logging.DEBUG)
     cache = CachedData()
+    with caplog.at_level(logging.DEBUG, logger="cache-stats"):
+        cache_stats.print_data_source_info(cache)
 
-    cache_stats.print_data_source_info(logger, cache)
     assert expected_log_tuples == caplog.record_tuples
 
 
@@ -103,35 +102,35 @@ def test_print_data_source_info_one_source(caplog):
 
     expected_log_tuples = [
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "---",
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Source URL: '{:s}'".format(rss_url),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Last used: '{:s}'".format(dt_formatted),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Error count: '{:d}'".format(error_count),
         ),
     ]
 
-    logger = logging.getLogger("test_cache_stats")
-    logger.setLevel(logging.DEBUG)
     cache = CachedData()
     source1 = cache.get_source_by_url(rss_url)
     source1.http_error_count = error_count
     source1.last_used_ts = current_ts
 
-    cache_stats.print_data_source_info(logger, cache)
+    with caplog.at_level(logging.DEBUG, logger="cache-stats"):
+        cache_stats.print_data_source_info(cache)
+
     assert expected_log_tuples == caplog.record_tuples
 
 
@@ -146,44 +145,42 @@ def test_print_data_source_info_multiple_sources(caplog):
 
     expected_log_tuples = [
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "---",
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Source URL: '{:s}'".format(rss_url1),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Last used: '{:s}'".format(dt_formatted),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Error count: '{:d}'".format(error_count),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Source URL: 'https://two.example.com/rss'",
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Last used: '{:s}'".format(dt_formatted),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Error count: '0'",
         ),
     ]
 
-    logger = logging.getLogger("test_cache_stats")
-    logger.setLevel(logging.DEBUG)
     cache = CachedData()
     source1 = cache.get_source_by_url(rss_url1)
     source1.http_error_count = error_count
@@ -192,7 +189,9 @@ def test_print_data_source_info_multiple_sources(caplog):
     source2.http_error_count = 0
     source2.last_used_ts = current_ts
 
-    cache_stats.print_data_source_info(logger, cache)
+    with caplog.at_level(logging.DEBUG, logger="cache-stats"):
+        cache_stats.print_data_source_info(cache)
+
     assert expected_log_tuples == caplog.record_tuples
 
 
@@ -203,38 +202,38 @@ def test_print_data_source_info_invalid_last_used(caplog):
 
     expected_log_tuples = [
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "---",
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Source URL: '{:s}'".format(rss_url),
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             40,
             "Failed to convert 'abcefg' to datetime due to exception.",
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Last used: 'error'",
         ),
         (
-            "test_cache_stats",
+            "cache-stats",
             20,
             "Error count: '{:d}'".format(error_count),
         ),
     ]
 
-    logger = logging.getLogger("test_cache_stats")
-    logger.setLevel(logging.DEBUG)
     cache = CachedData()
     source1 = cache.get_source_by_url(rss_url)
     source1.http_error_count = error_count
     source1.last_used_ts = "abcefg"
 
-    cache_stats.print_data_source_info(logger, cache)
+    with caplog.at_level(logging.DEBUG, logger="cache-stats"):
+        cache_stats.print_data_source_info(cache)
+
     assert expected_log_tuples == caplog.record_tuples

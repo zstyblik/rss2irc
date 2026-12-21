@@ -13,8 +13,8 @@ import pytest
 from rss2irc import rss2irc
 from rss2irc.lib import CachedData
 from rss2irc.lib import config_options
+from rss2irc.lib import utils
 from rss2irc.lib.exceptions import CacheReadError
-from rss2irc.lib.exceptions import CacheWriteError
 from rss2irc.lib.exceptions import EmptyResponseError
 from rss2irc.lib.exceptions import NotFIFO
 
@@ -86,9 +86,8 @@ def test_main_ideal(
     source2.last_used_ts = (
         int(time.time()) - 2 * config_options.DATA_SOURCE_EXPIRATION
     )
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
 
-    logger = logging.getLogger("test")
     exception = None
     args = [
         "./rss2irc.py",
@@ -129,7 +128,7 @@ def test_main_ideal(
     assert out.getvalue().strip() == ""
     assert mock_s_isfifo.called is True
     # Check cache - keys in it and sources
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     assert rss_url in cache.data_sources.keys()
@@ -189,9 +188,8 @@ def test_main_cache_operations(
     source1.last_used_ts = frozen_ts - 2 * 86400
     source2 = cache.get_source_by_url("http://delete.example.com")
     source2.last_used_ts = frozen_ts - 2 * config_options.DATA_SOURCE_EXPIRATION
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
 
-    logger = logging.getLogger("test")
     exception = None
     args = [
         "./rss2irc.py",
@@ -233,7 +231,7 @@ def test_main_cache_operations(
     assert out.getvalue().strip() == ""
     assert mock_s_isfifo.called is True
     # Check cache - keys in it and sources
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     # Verify item expiration is updated
@@ -258,8 +256,8 @@ def test_main_cache_operations(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.rss2irc.wrap_write_cache")
-@patch("rss2irc.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 @patch("rss2irc.rss2irc.os.path.exists")
 def test_main_cache_read_error(
     mock_path_exists,
@@ -272,7 +270,7 @@ def test_main_cache_read_error(
     """Test that CacheReadError is handled as expected."""
     expected_log_records = [
         (
-            "rss2irc",
+            "rss2irc.lib.utils",
             40,
             "Error while reading cache file '/path/not/exist/cache.file'.",
         )
@@ -351,9 +349,8 @@ def test_main_cache_hit(
     source1.http_etag = "pytest_etag"
     source1.http_last_modified = "pytest_last_modified"
     source1.last_used_ts = int(time.time()) - 2 * 86400
-    rss2irc.write_cache(cache, fixture_cache_file)
+    utils.write_cache(cache, fixture_cache_file)
 
-    logger = logging.getLogger("test")
     exception = None
     args = [
         "./rss2irc.py",
@@ -398,7 +395,7 @@ def test_main_cache_hit(
     assert mock_http_rss.call_count == 1
     assert mock_http_rss.last_request.text is None
     # Check cache and keys in it
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     assert rss_url in cache.data_sources.keys()
@@ -419,9 +416,9 @@ def test_main_cache_hit(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.rss2irc.wrap_write_cache")
-@patch("rss2irc.rss2irc.utils.get_rss")
-@patch("rss2irc.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.get_rss")
+@patch("rss2irc.lib.utils.read_cache")
 @patch("rss2irc.rss2irc.os.path.exists")
 def test_main_empty_response_error(
     mock_path_exists,
@@ -508,9 +505,9 @@ def test_main_empty_response_error(
         (["--return-error"], 0),
     ],
 )
-@patch("rss2irc.rss2irc.wrap_write_cache")
-@patch("rss2irc.rss2irc.utils.get_rss")
-@patch("rss2irc.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.get_rss")
+@patch("rss2irc.lib.utils.read_cache")
 @patch("rss2irc.rss2irc.os.path.exists")
 def test_main_no_news_error(
     mock_path_exists,
@@ -604,9 +601,9 @@ def test_main_no_news_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.rss2irc.wrap_write_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
 @patch("rss2irc.rss2irc.write_data")
-@patch("rss2irc.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.read_cache")
 @patch("rss2irc.rss2irc.os.path.exists")
 def test_main_not_fifo_error(
     mock_path_exists,
@@ -711,9 +708,9 @@ def test_main_not_fifo_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.rss2irc.wrap_write_cache")
-@patch("rss2irc.rss2irc.utils.get_rss")
-@patch("rss2irc.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.get_rss")
+@patch("rss2irc.lib.utils.read_cache")
 @patch("rss2irc.rss2irc.os.path.exists")
 def test_main_random_exception(
     mock_path_exists,
@@ -801,8 +798,8 @@ def test_main_random_exception(
     ],
 )
 @patch("rss2irc.rss2irc.stat.S_ISFIFO")
-@patch("rss2irc.rss2irc.wrap_write_cache")
-@patch("rss2irc.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_wrap_write_cache_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -952,32 +949,3 @@ def test_update_items_expiration_cache_items_as_news(mock_time):
 
     assert cache.items["http://example.com/item1"] == expected_expiration
     assert cache.items["http://example.com/item2"] == expected_expiration
-
-
-def test_wrap_write_cache(fixture_cache_file):
-    """Test happy path in wrap_write_cache_exception()."""
-    cache = CachedData()
-    logger = logging.getLogger("rss2irc")
-
-    result = rss2irc.wrap_write_cache(logger, cache, fixture_cache_file)
-
-    assert result == 0
-
-
-@patch("rss2irc.rss2irc.write_cache")
-def test_wrap_write_cache_exception(mock_write_cache, caplog):
-    """Test exception handling in wrap_write_cache_exception()."""
-    expected_record = (
-        "rss2irc",
-        logging.ERROR,
-        "Failed to write data into cache file '/path/does/not/exist'.",
-    )
-    cache = CachedData()
-    cache_file = "/path/does/not/exist"
-    logger = logging.getLogger("rss2irc")
-    mock_write_cache.side_effect = CacheWriteError("pytest")
-
-    result = rss2irc.wrap_write_cache(logger, cache, cache_file)
-
-    assert result == 1
-    assert expected_record in caplog.record_tuples

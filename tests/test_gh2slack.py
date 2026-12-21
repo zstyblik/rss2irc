@@ -2,7 +2,6 @@
 """Unit tests for gh2slack.py."""
 import io
 import json
-import logging
 import os
 import sys
 import time
@@ -13,8 +12,8 @@ from unittest.mock import patch
 import pytest
 
 from rss2irc import gh2slack
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
+from rss2irc.lib import utils
 from rss2irc.lib.exceptions import CacheReadError
 from rss2irc.lib.exceptions import SlackTokenError
 
@@ -68,11 +67,9 @@ class MockedResponse:
 )
 def test_format_message(cache_item, expected_message):
     """Test format_message()."""
-    logger = logging.getLogger("test")
     message = gh2slack.format_message(
-        logger, "owner", "repo", "section", "http://example.com", cache_item
+        "owner", "repo", "section", "http://example.com", cache_item
     )
-
     assert message == expected_message
 
 
@@ -95,8 +92,7 @@ def test_gh_request(mock_get):
     mock_get.return_value = mocked_response
     url = "https://api.github.com/repos/foo/bar"
 
-    logger = logging.getLogger("test")
-    response = gh2slack.gh_request(logger, url)
+    response = gh2slack.gh_request(url)
 
     assert response == ["foo"]
     assert mock_get.call_args[0] == (url,)
@@ -133,8 +129,7 @@ def test_gh_request_follows_link_header(mock_get):
         ),
     ]
 
-    logger = logging.getLogger("test")
-    response = gh2slack.gh_request(logger, url)
+    response = gh2slack.gh_request(url)
 
     assert response == ["foo", "bar"]
     assert mock_get.mock_calls == expected_mock_calls
@@ -189,8 +184,7 @@ def test_gh_request_follows_link_header_multi_page(fixture_mock_requests):
     }
     mock_http3 = fixture_mock_requests.get(url3, json="lar", headers=headers3)
 
-    logger = logging.getLogger("test")
-    response = gh2slack.gh_request(logger, url1)
+    response = gh2slack.gh_request(url1)
 
     assert response == ["foo", "bar", "lar"]
     # Check that requests have been made.
@@ -329,8 +323,7 @@ def test_main_ideal(
     assert exception.code == 0
     assert out.getvalue().strip() == ""
     # Check cache and keys in it
-    logger = logging.getLogger("test")
-    cache = rss2irc.read_cache(logger, fixture_cache_file)
+    cache = utils.read_cache(fixture_cache_file)
     print("Cache: {}".format(cache))
     assert list(cache.items.keys()) == expected_cache_keys
     # Check HTTP RSS mock
@@ -359,8 +352,8 @@ def test_main_ideal(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_cache_read_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -371,7 +364,7 @@ def test_main_cache_read_error(
     """Test that CacheReadError is handled as expected."""
     expected_log_records = [
         (
-            "gh2slack",
+            "rss2irc.lib.utils",
             40,
             "Error while reading cache file '/path/does/not/exist'.",
         ),
@@ -428,9 +421,9 @@ def test_main_cache_read_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.gh2slack.rss2slack.get_slack_token")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.slack_utils.get_slack_token")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_slack_token_error(
     mock_read_cache,
     mock_get_slack_token,
@@ -501,9 +494,9 @@ def test_main_slack_token_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.gh2slack.rss2slack.get_slack_token")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.slack_utils.get_slack_token")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_random_exception(
     mock_read_cache,
     mock_get_slack_token,
@@ -575,8 +568,8 @@ def test_main_random_exception(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.gh2slack.rss2irc.wrap_write_cache")
-@patch("rss2irc.gh2slack.rss2irc.read_cache")
+@patch("rss2irc.lib.utils.wrap_write_cache")
+@patch("rss2irc.lib.utils.read_cache")
 def test_main_wrap_write_cache_error(
     mock_read_cache,
     mock_wrap_write_cache,
@@ -710,9 +703,8 @@ def test_process_page_items():
     }
     expected_to_publish = set(["http://example.com/foo"])
 
-    logger = logging.getLogger("test")
     to_publish = gh2slack.process_page_items(
-        logger, cache, pages, expiration, repository_url
+        cache, pages, expiration, repository_url
     )
 
     assert cache.items == expected_cache
@@ -741,7 +733,6 @@ def test_scrub_items():
         }
     }
 
-    logger = logging.getLogger("test")
-    gh2slack.scrub_items(logger, test_cache)
+    gh2slack.scrub_items(test_cache)
 
     assert test_cache.items == expected

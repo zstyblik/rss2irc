@@ -10,11 +10,11 @@ import traceback
 from dataclasses import dataclass
 from datetime import datetime
 
-from rss2irc import rss2irc
 from rss2irc.lib import CachedData
 from rss2irc.lib import utils
 
 BUCKET_COUNT = 10
+SERVICE = "cache-stats"
 
 
 @dataclass
@@ -26,10 +26,9 @@ class Bucket:
     count: int
 
 
-def calc_distribution(
-    logger: logging.Logger, cache: CachedData, buckets
-) -> int:
+def calc_distribution(cache: CachedData, buckets) -> int:
     """Calculate item distribution inside cache."""
+    logger = logging.getLogger(SERVICE)
     keys = list(buckets.keys())
     error_cnt = 0
     for item in cache.items.values():
@@ -74,10 +73,9 @@ def get_timestamp(data) -> int:
     raise TypeError("unsupported type '{}'".format(type(data)))
 
 
-def get_timestamp_minmax(
-    logger: logging.Logger, cache: CachedData
-) -> (int, int, int):
+def get_timestamp_minmax(cache: CachedData) -> (int, int, int):
     """Return timestamp min, max and no. of errors."""
+    logger = logging.getLogger(SERVICE)
     ts_min = 99999999999
     ts_max = 0
     error_cnt = 0
@@ -95,10 +93,9 @@ def get_timestamp_minmax(
     return ts_min, ts_max, error_cnt
 
 
-def generate_buckets(
-    logger: logging.Logger, ts_min: int, ts_max: int, step: int
-):
+def generate_buckets(ts_min: int, ts_max: int, step: int):
     """Generate time range buckets."""
+    logger = logging.getLogger(SERVICE)
     buckets = {}
     for i in range(0, BUCKET_COUNT):
         lower = ts_min + i * step
@@ -122,29 +119,30 @@ def main():
     """Read cache file and print-out stats."""
     args = parse_args()
     logging.basicConfig(level=logging.INFO, stream=sys.stdout)
-    logger = logging.getLogger("cache_stats")
+    logger = logging.getLogger(SERVICE)
     logger.setLevel(args.log_level)
 
-    cache = rss2irc.read_cache(logger, args.cache_file)
+    cache = utils.read_cache(args.cache_file)
     logger.info(
         "Number of items in cache '%s' is %d.",
         args.cache_file,
         len(cache.items),
     )
-    print_cached_items_stats(logger, cache)
-    print_data_source_info(logger, cache)
+    print_cached_items_stats(cache)
+    print_data_source_info(cache)
     logger.info("---")
     logger.info("All done.")
     sys.exit(0)
 
 
-def print_cached_items_stats(logger: logging.Logger, cache: CachedData) -> None:
+def print_cached_items_stats(cache: CachedData) -> None:
     """Printout stats about cached items."""
+    logger = logging.getLogger(SERVICE)
     if not cache.items:
         logger.debug("No items in cache - nothing to do.")
         return
 
-    ts_min, ts_max, error_cnt = get_timestamp_minmax(logger, cache)
+    ts_min, ts_max, error_cnt = get_timestamp_minmax(cache)
     ts_diff = ts_max - ts_min
     logger.info("Min timestamp %i", ts_min)
     logger.info("Max timestamp %i", ts_max)
@@ -163,8 +161,8 @@ def print_cached_items_stats(logger: logging.Logger, cache: CachedData) -> None:
     remainder = ts_diff % BUCKET_COUNT
     logger.info("Step: %s", step)
     logger.info("Remainder: %s", remainder)
-    buckets = generate_buckets(logger, ts_min, ts_max, step)
-    error_cnt = calc_distribution(logger, cache, buckets)
+    buckets = generate_buckets(ts_min, ts_max, step)
+    error_cnt = calc_distribution(cache, buckets)
     logger.info("Error count: %i", error_cnt)
     logger.info("Cache distribution:")
     logger.info("---")
@@ -174,8 +172,9 @@ def print_cached_items_stats(logger: logging.Logger, cache: CachedData) -> None:
         logger.info("%s:%s%%", key, pct)
 
 
-def print_data_source_info(logger: logging.Logger, cache: CachedData) -> None:
+def print_data_source_info(cache: CachedData) -> None:
     """Printout information about data sources."""
+    logger = logging.getLogger(SERVICE)
     if not cache.data_sources:
         logger.debug("Cache has no data sources - nothing to printout.")
         return

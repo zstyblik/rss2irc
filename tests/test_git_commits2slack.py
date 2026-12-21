@@ -401,7 +401,7 @@ def test_main_ideal(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.git_commits2slack.rss2slack.get_slack_token")
+@patch("rss2irc.lib.slack_utils.get_slack_token")
 def test_main_slack_token_error(
     mock_get_slack_token,
     extra_args,
@@ -458,7 +458,7 @@ def test_main_slack_token_error(
         (["--return-error"], 1),
     ],
 )
-@patch("rss2irc.git_commits2slack.rss2slack.get_slack_token")
+@patch("rss2irc.lib.slack_utils.get_slack_token")
 def test_main_random_exception(
     mock_get_slack_token,
     extra_args,

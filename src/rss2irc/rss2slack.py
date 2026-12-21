@@ -5,18 +5,16 @@
 """
 import argparse
 import logging
-import os
 import sys
 import time
-import traceback
 from typing import Dict
-from typing import List
 from typing import Tuple
 
 from slack_sdk import WebClient
 
 from rss2irc import rss2irc
 from rss2irc.lib import cli_args
+from rss2irc.lib import slack_utils
 from rss2irc.lib import utils
 from rss2irc.lib.exceptions import EmptyResponseError
 from rss2irc.lib.exceptions import NoNewsError
@@ -53,23 +51,6 @@ def format_message(
     }
 
 
-def get_slack_token() -> str:
-    """Get Slack token from ENV variable.
-
-    :raises SlackTokenError: raised when env variable SLACK_TOKEN is not set
-    """
-    slack_token = os.environ.get("SLACK_TOKEN", None)
-    if slack_token:
-        return slack_token
-
-    raise SlackTokenError("SLACK_TOKEN env variable must be set")
-
-
-def get_slack_web_client(token: str, base_url: str, timeout: int) -> WebClient:
-    """Return instance of Slack Web Client."""
-    return WebClient(token, base_url=base_url, timeout=timeout)
-
-
 def main():
     """Fetch RSS feed and post RSS news to Slack."""
     args = parse_args()
@@ -78,14 +59,14 @@ def main():
     logger.setLevel(args.log_level)
 
     retcode = 0
-    cache = rss2irc.wrap_read_cache(logger, args.cache_file)
+    cache = utils.wrap_read_cache(args.cache_file)
     if cache is None:
         retcode = utils.mask_retcode(1, args.mask_errors)
         sys.exit(retcode)
 
     source = cache.get_source_by_url(args.rss_url)
     try:
-        slack_token = get_slack_token()
+        slack_token = slack_utils.get_slack_token()
 
         rsp = utils.get_rss(
             args.rss_url,
@@ -101,13 +82,12 @@ def main():
         rss2irc.scrub_items(logger, cache)
 
         if not args.cache_init:
-            slack_client = get_slack_web_client(
+            slack_client = slack_utils.get_slack_web_client(
                 slack_token,
                 base_url=args.slack_base_url,
                 timeout=args.slack_timeout,
             )
             process_news(
-                logger,
                 news,
                 args.handle,
                 args.sleep,
@@ -148,7 +128,7 @@ def main():
         source.http_error_count += 1
         retcode = 1
 
-    write_retcode = rss2irc.wrap_write_cache(logger, cache, args.cache_file)
+    write_retcode = utils.wrap_write_cache(cache, args.cache_file)
     retcode = utils.escalate_retcode(write_retcode, retcode)
     retcode = utils.mask_retcode(retcode, args.mask_errors)
     sys.exit(retcode)
@@ -170,40 +150,7 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def post_to_slack(
-    logger: logging.Logger,
-    msg_blocks: List,
-    msg_as_text: str,
-    slack_client: WebClient,
-    slack_channel: str,
-) -> None:
-    """Post news to Slack channel."""
-    try:
-        logger.debug("Will post %s", repr(msg_blocks))
-        # NOTE(zstyblik): "we highly recommended that you include text to
-        # provide a fallback when using blocks."
-        rsp = slack_client.chat_postMessage(
-            channel=slack_channel,
-            blocks=msg_blocks,
-            text=msg_as_text,
-        )
-        logger.debug("Response from Slack: %s", rsp)
-        if not rsp:
-            raise ValueError("Slack response is not OK.")
-
-        is_ok = rsp.get("ok", False)
-        if not is_ok:
-            raise ValueError("Slack response is not OK.")
-    except ValueError:
-        logger.debug(
-            "Failed to post to Slack due to exception: %s",
-            traceback.format_exc(),
-        )
-        raise
-
-
 def process_news(
-    logger: logging.Logger,
     news: Dict,
     handle: str,
     sleep: int,
@@ -216,8 +163,7 @@ def process_news(
         msg_blocks = [msg_block]
         msg_as_text = msg_block["text"]["text"]
         try:
-            post_to_slack(
-                logger,
+            slack_utils.post_to_slack(
                 msg_blocks,
                 msg_as_text,
                 slack_client,
